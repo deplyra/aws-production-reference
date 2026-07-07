@@ -1,0 +1,103 @@
+# NetworkPolicies for the demo-app namespace. Requires a CNI that enforces
+# NetworkPolicy (e.g. the VPC CNI with network policy enabled, or Calico).
+#
+# Model: default-deny all ingress, then explicitly allow:
+#   * ALB -> web:8080
+#   * web -> api:8080
+#   * api egress -> DNS(53), RDS(5432), HTTPS(443, Secrets Manager/STS)
+---
+# 1) Default-deny all ingress in the namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: demo-app
+  labels:
+    app.kubernetes.io/part-of: deplyra-aws-reference
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# 2) Allow the ALB (ingress data plane) to reach the web pods on 8080.
+# The ALB uses target-type: ip and its node/ENI source addresses are not
+# stable pod selectors, so ingress is allowed from the VPC CIDR. Tighten the
+# CIDR to the ALB subnets in production.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-alb-to-web
+  namespace: demo-app
+  labels:
+    app.kubernetes.io/part-of: deplyra-aws-reference
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: web
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 10.0.0.0/16 # <-- replace with the VPC / ALB subnet CIDR
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# 3) Allow the web tier to reach the api tier on 8080.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-web-to-api
+  namespace: demo-app
+  labels:
+    app.kubernetes.io/part-of: deplyra-aws-reference
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: web
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# 4) Egress for the api tier: DNS, RDS (5432) and HTTPS (443).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-egress
+  namespace: demo-app
+  labels:
+    app.kubernetes.io/part-of: deplyra-aws-reference
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  policyTypes:
+    - Egress
+  egress:
+    # DNS resolution (kube-dns / CoreDNS).
+    - to: []
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # RDS PostgreSQL. Restrict the CIDR to the DB subnets in production.
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/16 # <-- replace with the RDS subnet CIDR
+      ports:
+        - protocol: TCP
+          port: 5432
+    # HTTPS to AWS Secrets Manager / STS (IRSA) and other AWS APIs.
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443

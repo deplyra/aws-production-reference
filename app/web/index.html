@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Deplyra — 3-Tier Reference App</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --fg: #e2e8f0;
+      --muted: #94a3b8;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 50% -10%, #1e293b, var(--bg));
+      color: var(--fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    main {
+      width: 100%;
+      max-width: 640px;
+      background: var(--card);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 2rem;
+      box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    }
+    h1 { margin: 0 0 .25rem; font-size: 1.5rem; }
+    .sub { color: var(--muted); margin: 0 0 1.5rem; font-size: .9rem; }
+    .env-badge {
+      display: inline-block;
+      background: rgba(56,189,248,.15);
+      color: var(--accent);
+      border: 1px solid rgba(56,189,248,.35);
+      padding: .15rem .6rem;
+      border-radius: 999px;
+      font-size: .8rem;
+      font-weight: 600;
+      margin-left: .4rem;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      margin-bottom: .75rem;
+      background: rgba(15,23,42,.4);
+    }
+    .row .label { font-weight: 600; }
+    .row .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; color: var(--muted); }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: .4rem; }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+    footer { margin-top: 1.5rem; color: var(--muted); font-size: .75rem; text-align: center; }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      border: 0;
+      border-radius: 8px;
+      padding: .5rem 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.05); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Deplyra 3-Tier Reference<span id="env-badge" class="env-badge">env: …</span></h1>
+    <p class="sub">Static web tier (nginx) &rarr; Go API tier (EKS) &rarr; RDS PostgreSQL data tier.</p>
+
+    <div class="row">
+      <div>
+        <div class="label"><span id="hello-dot" class="dot"></span>API — /api/hello</div>
+      </div>
+      <div class="val" id="hello-val">checking…</div>
+    </div>
+
+    <div class="row">
+      <div>
+        <div class="label"><span id="db-dot" class="dot"></span>Database — /api/db</div>
+      </div>
+      <div class="val" id="db-val">checking…</div>
+    </div>
+
+    <div style="text-align:center;margin-top:1rem;">
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+
+    <footer>Deplyra AWS Production Reference &middot; served self-contained, no external assets.</footer>
+  </main>
+
+  <script>
+    async function fetchJSON(path) {
+      const res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+      let body = {};
+      try { body = await res.json(); } catch (_) { /* ignore parse errors */ }
+      return { ok: res.ok, status: res.status, body };
+    }
+
+    async function loadHello() {
+      const dot = document.getElementById('hello-dot');
+      const val = document.getElementById('hello-val');
+      const badge = document.getElementById('env-badge');
+      try {
+        const { ok, body } = await fetchJSON('/api/hello');
+        dot.className = 'dot ' + (ok ? 'ok' : 'bad');
+        val.textContent = body.message || 'no response';
+        if (body.env) { badge.textContent = 'env: ' + body.env; }
+      } catch (e) {
+        dot.className = 'dot bad';
+        val.textContent = 'unreachable';
+      }
+    }
+
+    async function loadDB() {
+      const dot = document.getElementById('db-dot');
+      const val = document.getElementById('db-val');
+      try {
+        const { ok, body } = await fetchJSON('/api/db');
+        dot.className = 'dot ' + (ok ? 'ok' : 'bad');
+        val.textContent = body.database || 'unknown';
+      } catch (e) {
+        dot.className = 'dot bad';
+        val.textContent = 'unreachable';
+      }
+    }
+
+    function refresh() { loadHello(); loadDB(); }
+    document.getElementById('refresh').addEventListener('click', refresh);
+    refresh();
+  </script>
+</body>
+</html>

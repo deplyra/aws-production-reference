@@ -1,0 +1,39 @@
+# AWS Load Balancer Controller provisions an internet-facing ALB from this
+# Ingress. Prerequisite: aws-load-balancer-controller installed in the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  namespace: demo-app
+  labels:
+    app.kubernetes.io/part-of: deplyra-aws-reference
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    # Provide a real ACM certificate ARN for the host below.
+    # alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:eu-west-1:<ACCOUNT_ID>:certificate/<CERT_ID>"
+spec:
+  ingressClassName: alb
+  rules:
+    - host: app.deplyra.example.com
+      http:
+        paths:
+          # More specific path first: /api → API tier.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 80
+          # Everything else → static web tier.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

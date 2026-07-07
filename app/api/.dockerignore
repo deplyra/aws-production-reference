@@ -1,0 +1,19 @@
+# Keep the build context minimal and secret-free.
+Dockerfile
+.dockerignore
+*.md
+.git
+.gitignore
+.github
+
+# Local build artefacts
+/out
+api
+*.test
+*.out
+coverage.*
+
+# Editor / OS cruft
+.idea
+.vscode
+.DS_Store

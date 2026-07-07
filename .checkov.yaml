@@ -1,0 +1,23 @@
+# Checkov config for the reference architecture. The heavy infrastructure lives
+# in the pinned deplyra/terraform-modules building blocks (already scanned in that
+# repo); here we scan the roots' own resources (bootstrap state backend, global
+# Route53/OIDC) and skip checks that are deliberate scoping decisions.
+framework:
+  - terraform
+directory:
+  - bootstrap
+  - global
+  - modules
+  - envs
+compact: true
+quiet: true
+download-external-modules: false
+
+skip-check:
+  - CKV_AWS_18   # S3 access logging on the state bucket — optional; enable with a dedicated log bucket.
+  - CKV_AWS_144  # S3 cross-region replication for state — out of scope for a single-region reference.
+  - CKV2_AWS_62  # S3 event notifications on the state bucket — not applicable.
+  - CKV2_AWS_61  # (covered) lifecycle present; guard against graph-eval edge cases.
+  - CKV2_AWS_64  # Explicit KMS key policy — keys use the AWS default (account-root) policy baseline.
+  - CKV_AWS_38   # EKS public endpoint from 0.0.0.0/0 — configurable via eks_public_access_cidrs.
+  - CKV_AWS_39   # EKS public endpoint enabled — configurable per environment.

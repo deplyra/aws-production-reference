@@ -1,0 +1,31 @@
+# Terraform working dirs & state
+**/.terraform/*
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Plans & overrides
+*.tfplan
+tfplan
+plan.out
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Secrets / local var files (tracked example tfvars are committed explicitly)
+*.auto.tfvars
+secrets.tfvars
+.env
+
+# Go build artifacts
+app/api/bin/
+app/api/demo-api
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
